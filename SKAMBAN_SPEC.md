@@ -52,7 +52,7 @@ Exemplos:
 A representação interna é `NUMBER`.
 
 `pi` pode participar da escrita de números Lojban com parte fracionária. A
-sequência `ci pi pa` é um único número e produz um único token `NUMBER`.
+sequência `cipipa` é um único número e produz um único token `NUMBER`.
 Numerais Lojban usam somente dígitos decimais de 0 a 9 nesta versão; `dau`
 e os demais dígitos acima de 9 ficam fora do escopo.
 `pi'i` continua sendo o operador de multiplicação.
@@ -96,8 +96,7 @@ Não existe equivalente obrigatório a `?-` do Prolog.
 `zmadu du` e `mleca du` serão interpretados pelo parser/análise semântica
 como `>=` e `<=`.
 
-`dunli` permanece um identificador lexical comum, como os demais predicados
-nativos. O parser o interpreta como igualdade apenas na posição de operador.
+`dunli` O parser o interpreta como o operador de igualdade.
 
 ## Predicados
 

@@ -109,6 +109,133 @@ sequências Lojban com `pi` entre as partes inteira e fracionária (por exemplo,
 
 ## Regras de estrutura
 
+## Regras semânticas
+
+O parser verifica a forma do programa. As regras desta seção devem ser
+verificadas pela análise semântica e, quando envolverem resultados de
+consultas, pelo runtime.
+
+### Nomes e escopo
+
+- Chamar um predicado sem definição prévia é erro. Um glossário importado pode
+  fornecer definições antes do código do arquivo.
+- Variáveis são globais, exceto termos dentro de uma definição de predicado,
+  que pertencem ao escopo local daquela definição/invocação.
+- `li nome.` e `la nome.` introduzem/referenciam variáveis numéricas e não
+  numéricas, respectivamente. O tipo fixado na primeira atribuição não pode
+  mudar em atribuições posteriores; atribuições incompatíveis são erro
+  semântico.
+- `la nome.` vincula uma variável não numérica chamada `nome`. Uma atribuição
+  posterior com `du` atualiza essa variável e substitui seu valor anterior.
+- Definições no escopo global podem ser substituídas por uma definição
+  posterior com o mesmo nome; a nova definição substitui integralmente a
+  anterior. Uma definição local no arquivo pode substituir uma definição
+  importada.
+- A resolução do nome usa a definição disponível no ponto em que o nome é
+  executado. Chamadas antes de qualquer definição desse nome são inválidas.
+- `le` não tem implementação concreta na versão 0.1. `la` introduz um valor
+  não numérico, conforme a especificação de tipos.
+
+### Predicados, lugares e aridade
+
+- Um predicado declarado tem de um a cinco lugares: x1 é obrigatório e x2 a
+  x5 são opcionais. Os nomes após `x1`–`x5` são rótulos documentais.
+- `x1`–`x5` podem referenciar os lugares da definição somente dentro da
+  expressão/regra que define aquele predicado. Fora dela, essas referências
+  são inválidas nesta versão.
+- Uma chamada pode fornecer menos lugares que a declaração, mas nunca mais
+  de cinco. A aridade é o número de lugares/argumentos de uma chamada ou
+  predicado. Os argumentos são posicionais: a sintaxe atual permite omitir
+  apenas os argumentos finais. Para deixar um lugar intermediário vazio,
+  use `zo'e` explicitamente.
+- A chamada a um nome não definido é erro semântico. Se o nome existe, a
+  chamada pode fornecer um prefixo dos lugares declarados; a semântica do
+  predicado determina como os lugares omitidos participam da avaliação.
+
+### Valores nulos e termos
+
+- `zo'e` representa um valor nulo ou irrelevante. Em equações matemáticas,
+  comporta-se como identidade da operação: vale `0` em soma e subtração, e
+  `0` como dividendo e `1` como divisor. Em chamadas de predicado, representa
+  um argumento irrelevante ou curinga (`*`), aceito pelo sistema sem
+  restringir aquele lugar. Consultas `ma` sem resultados também retornam
+  `zo'e`. Qualquer comparação envolvendo `zo'e` retorna `ietnu`.
+- `la` marca um valor/variável não numérico. As regras de vínculo e de
+  igualdade desses valores ainda precisam ser detalhadas.
+
+### Consultas e condições
+
+- `ma` consulta valores para o x1 desconhecido. Se não houver resultados,
+  retorna `zo'e`; se houver vários, todos são retornados, inclusive valores
+  repetidos, na ordem em que forem encontrados pela busca.
+- `xu` consulta se uma relação é verdadeira. O resultado é `ietnu` quando
+  houver sucesso e `iitfa` quando não houver. A convenção para múltiplas
+  soluções é existencial: se pelo menos uma solução for encontrada, retorna
+  `ietnu`; se nenhuma for encontrada, retorna `iitfa`.
+- Uma condição de `ganai` pode ser uma expressão booleana ou uma consulta
+  `xu`. Os valores booleanos são `ietnu` (verdadeiro) e `iitfa` (falso).
+  Ainda é preciso definir se outros valores em posição de condição são erro
+  ou recebem conversão implícita.
+
+### Operadores
+
+Os operadores mantêm os significados e a precedência descritos em
+[Expressões](#expressões) e em `SKAMBAN_SPEC.md`. A análise semântica/runtime
+precisa validar os tipos aceitos por cada operador e definir o comportamento
+de divisão por zero. Comparações envolvendo `zo'e` retornam `ietnu`.
+
+Expressões aritméticas devem ser resolvidas antes da busca por soluções, e
+falhas devem ser reportadas antes de começar a busca. Isso é direto para
+expressões constantes; para expressões que dependem de variáveis vinculadas
+durante a busca, ainda é preciso definir como satisfazer essa regra sem
+avaliar valores que ainda não foram encontrados.
+
+### Módulos
+
+`nerbei IDENTIFIER` declara uma importação sintaticamente. A intenção é manter
+um glossário compartilhado, possivelmente em arquivos com extensão própria,
+localizado em diretórios configurados. Um arquivo de código deve poder
+importar apenas os predicados relevantes. A extensão do glossário, a sintaxe
+para selecionar predicados e o formato das entradas ainda precisam ser
+definidos.
+
+A direção decidida é que o glossário seja obrigatório e contenha os nomes,
+lugares e corpos dos predicados. A forma proposta para selecionar predicados
+no início do script é:
+
+```text
+cukta be predicado1, predicado2, predicado3 be'o
+```
+
+Essa forma ainda é proposta, não parte da EBNF implementada: o lexer/parser
+atuais não reconhecem `cukta` como palavra reservada nem a vírgula como
+separador. A resolução do glossário será feita nos diretórios configurados.
+Os predicados importados ficam disponíveis antes do código do script, e uma
+definição local posterior pode substituí-los. Colisões entre nomes vindos de
+imports diferentes são erro.
+
+#### Decisões de módulos em aberto
+
+1. **Localização:** definido que serão usados diretórios configurados. Falta
+   decidir como esses diretórios são informados (por configuração do
+   interpretador, variável de ambiente, arquivo de projeto ou combinação) e
+   como o nome lógico do módulo corresponde ao nome do arquivo, incluindo a
+   extensão.
+2. **Nomes importados:** o script seleciona os predicados relevantes do
+   glossário. Se dois glossários disponibilizarem o mesmo nome, isso é erro.
+   Uma definição local posterior com esse nome substitui a definição
+   importada.
+3. **Aliases e `le`:** há uma possibilidade futura de usar `le` para dar um
+   alias e acessar membros qualificados, numa forma análoga a
+   `modulo.atributo`. Isso ainda é uma proposta: `le` continua sem
+   implementação concreta na versão 0.1, e a sintaxe e o escopo desse recurso
+   precisam ser definidos antes de incluí-lo na gramática normativa.
+4. **Ciclos:** imports circulares são rejeitados. O diagnóstico deve indicar
+   o ciclo de módulos encontrado.
+5. **Repetição e falhas:** ainda é preciso decidir se importar duas vezes o
+   mesmo glossário é ignorado ou erro e qual diagnóstico é dado quando ele
+   não existe nos diretórios configurados.
+
 ## AST produzida pelo parser
 
 - O programa contém suas declarações e sentenças em `Program.statements`.
@@ -182,8 +309,8 @@ igualdade quando aparece na posição de operador.
 
 - `xu` inicia uma consulta booleana sobre uma chamada de predicado.
 - `ma` inicia uma consulta que procura valores para o x1 desconhecido.
-- Resultados booleanos são `ietnu` e `iitfa`; sua produção e uso são regras
-  semânticas/runtime, não uma forma sintática especial nesta versão.
+- Os resultados e a cardinalidade das consultas seguem as regras em
+  [Consultas e condições](#consultas-e-condições).
 
 ```text
 xu la djan. patfu la mark.
